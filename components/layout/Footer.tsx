@@ -61,7 +61,8 @@ export function Footer() {
         </svg>
         <div className="footer__legal">
           <p>
-            © {new Date().getFullYear()} {siteConfig.name} ·{" "}
+            {/* o ano do build pode não ser o do visitante (virada do ano): o navegador corrige sem aviso de hidratação */}
+            © <span suppressHydrationWarning>{new Date().getFullYear()}</span> {siteConfig.name} ·{" "}
             <Link href="/politicas" className="link">
               Regras e cancelamento
             </Link>

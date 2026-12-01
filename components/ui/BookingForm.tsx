@@ -62,11 +62,16 @@ export function BookingForm({
 }) {
   const id = useId();
   const Heading = headingLevel;
-  const today = useMemo(() => iso(new Date()), []);
-  const [view, setView] = useState(() => {
+  // A data de hoje só existe no navegador: a página é gerada antes (exportação estática), e um mês
+  // calculado na hora do build não bate com o do visitante (erro de hidratação do React). Até montar,
+  // o calendário mostra a grade vazia, com a mesma altura.
+  const [today, setToday] = useState("");
+  const [view, setView] = useState<{ y: number; m: number } | null>(null);
+  useEffect(() => {
     const d = new Date();
-    return { y: d.getFullYear(), m: d.getMonth() };
-  });
+    setToday(iso(d));
+    setView({ y: d.getFullYear(), m: d.getMonth() });
+  }, []);
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [guests, setGuests] = useState(2);
@@ -79,14 +84,14 @@ export function BookingForm({
     setSent(false);
   }, [defaultFlat]);
 
-  const days = useMemo(() => monthGrid(view.y, view.m), [view]);
+  const days = useMemo(() => (view ? monthGrid(view.y, view.m) : []), [view]);
   const nights = nightsBetween(checkIn, checkOut);
-  const now = new Date();
-  const atFirstMonth = view.y === now.getFullYear() && view.m === now.getMonth();
+  const atFirstMonth = !view || `${view.y}-${String(view.m + 1).padStart(2, "0")}` === today.slice(0, 7);
 
   function shiftMonth(delta: number) {
-    setView(({ y, m }) => {
-      const d = new Date(y, m + delta, 1);
+    setView((v) => {
+      if (!v) return v;
+      const d = new Date(v.y, v.m + delta, 1);
       return { y: d.getFullYear(), m: d.getMonth() };
     });
   }
@@ -169,7 +174,7 @@ export function BookingForm({
           <div className="cal">
             <div className="cal__bar">
               <p className="cal__month" aria-live="polite">
-                {MONTHS[view.m]} {view.y}
+                {view ? `${MONTHS[view.m]} ${view.y}` : " "}
               </p>
               <div className="cal__nav">
                 <button type="button" onClick={() => shiftMonth(-1)} disabled={atFirstMonth} aria-label="Mês anterior">
@@ -180,12 +185,16 @@ export function BookingForm({
                 </button>
               </div>
             </div>
-            <div className="cal__grid" role="group" aria-label={`Dias de ${MONTHS[view.m]}`}>
+            <div className="cal__grid" role="group" aria-label={view ? `Dias de ${MONTHS[view.m]}` : "Calendário"}>
               {WEEKDAYS.map((w) => (
                 <span key={w} className="cal__wd" aria-hidden="true">
                   {w}
                 </span>
               ))}
+              {!view &&
+                Array.from({ length: 35 }, (_, i) => (
+                  <span key={`vazio-${i}`} className="cal__day" data-out aria-hidden="true" />
+                ))}
               {days.map((d) => {
                 const past = d.iso < today;
                 const isStart = d.iso === checkIn;
